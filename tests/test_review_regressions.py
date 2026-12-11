@@ -1,4 +1,3 @@
-# tests/test_review_regressions.py
 """Регрессии на дефектах ревью: до правок падали все, после — проходят."""
 
 from __future__ import annotations
@@ -13,11 +12,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from ragkb.chunking import _split_long_text, chunk_document  # noqa: E402
-from ragkb.config import ChunkingConfig, ExternalConfig  # noqa: E402
-from ragkb.contracts import Block, Document  # noqa: E402
-from ragkb.external.wiki import WikiSource  # noqa: E402
-from ragkb.normalize import clean_text, junk_ratio  # noqa: E402
+from ragkb.chunking import _split_long_text, chunk_document
+from ragkb.config import ChunkingConfig, ExternalConfig
+from ragkb.contracts import Block, Document
+from ragkb.external.wiki import WikiSource
+from ragkb.normalize import clean_text, junk_ratio
 
 HANG_TIMEOUT_S = 5
 LOCAL_API = "http://localhost/w/api.php"

@@ -1,4 +1,3 @@
-# src/ragkb/reporting.py
 """Конфиг по папке, баланс файлов и отчёт о качестве — общее для CLI и демонстрации."""
 
 from __future__ import annotations
@@ -10,10 +9,10 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# Пороги приёмки — доли, а не подгонка под конкретный корпус.
+# Пороги приёмки - доли.
 MAX_JUNK_RATIO = 0.05
 MAX_NO_BREADCRUMB_SHARE = 0.25
-# Расширения загрузчиков: по ним проверяется, что doc_id — имя файла без расширения.
+# Расширения загрузчиков: по ним проверяется, что doc_id - имя файла без расширения.
 LOADER_SUFFIXES = (".docx", ".txt", ".md", ".markdown")
 
 
@@ -64,7 +63,7 @@ def accounting(report: dict[str, Any]) -> dict[str, int]:
     """Сколько файлов нашлось и как они разошлись по документам, дубликатам и ошибкам."""
     documents = int(report.get("n_documents", 0))
     duplicates = len(report.get("duplicates") or [])
-    # Строка манифеста — не файл корпуса: в баланс файлов она не входит.
+    # Строка манифеста - не файл корпуса: в баланс файлов она не входит.
     errors = sum(1 for row in report.get("load_errors") or [] if row.get("stage") != "manifest")
     unsupported = len(report.get("unsupported_files") or [])
     found = int(report.get("n_files_found", documents + duplicates + errors + unsupported))

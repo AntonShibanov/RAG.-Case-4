@@ -1,6 +1,6 @@
 {
   "dataset": "Dataset_A",
-  "documents_path": "C:\\my\\role1_data\\Dataset_A\\documents",
+  "documents_path": "C:\\my\\github_RAG_CASE_4\\RAG.-Case-4\\Dataset_A\\documents",
   "manifest_used": true,
   "n_files_found": 88,
   "n_files_supported": 88,
@@ -41,5 +41,5 @@
     "Инфобезопасность": 6,
     "Техподдержка": 32
   },
-  "elapsed_s": 21.51
+  "elapsed_s": 24.49
 }

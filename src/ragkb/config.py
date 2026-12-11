@@ -1,4 +1,3 @@
-# src/ragkb/config.py
 """Конфиг подготовки данных: YAML с подстановкой переменных окружения."""
 
 from __future__ import annotations
@@ -23,7 +22,6 @@ def _expand_env(value: Any) -> Any:
         def repl(match: re.Match[str]) -> str:
             name, default = match.group("name"), match.group("default")
             current = os.environ.get(name, "")
-            # Как в shell: «:-» означает «пустая переменная тоже повод взять значение по умолчанию».
             if current or default is None:
                 return current
             return default
@@ -45,7 +43,6 @@ class DatasetConfig:
     glob: str = "**/*"
     formats: tuple[str, ...] = DEFAULT_FORMATS
     max_file_mb: float = 50.0
-    # "stem" — имя файла без расширения (требование контракта), "relpath" — путь внутри корпуса.
     id_from: str = "stem"
 
 
@@ -55,7 +52,6 @@ class IngestConfig:
 
     boilerplate_doc_ratio: float = 0.8
     min_document_chars: int = 80
-    # Меньше трёх документов: «повторяется везде» и «содержательное» неразличимы.
     boilerplate_min_documents: int = 3
 
 

@@ -1,4 +1,3 @@
-# tests/test_contract.py
 """Контракт передачи: файл фрагментов и просмотр корпуса без ранжирования."""
 
 from __future__ import annotations

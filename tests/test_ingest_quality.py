@@ -1,4 +1,3 @@
-# tests/test_ingest_quality.py
 """Регрессии на дефектах загрузки, найденных на Dataset A."""
 
 from __future__ import annotations

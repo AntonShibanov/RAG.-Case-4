@@ -1,4 +1,3 @@
-# src/ragkb/chunking.py
 """Структурный чанкинг: заголовки задают разделы, абзацы наполняют фрагменты."""
 
 from __future__ import annotations
@@ -77,7 +76,7 @@ def _block_texts(blocks: list[Block], drop_boilerplate: set[str] | None) -> list
         if block.kind == "heading":
             kept.append(block)
             continue
-        # Таблицы чистятся так же, как текст: раньше они обходили фильтр стороной.
+        # Таблицы чистятся так же, как текст
         text = (_drop_rows(block.text, drop_boilerplate) if block.kind == "table"
                 else _drop_sentences(block.text, boilerplate=drop_boilerplate))
         if text:

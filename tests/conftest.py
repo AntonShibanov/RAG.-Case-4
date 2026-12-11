@@ -1,4 +1,3 @@
-# tests/conftest.py
 """Делает `src/` импортируемым без установки пакета."""
 
 from __future__ import annotations

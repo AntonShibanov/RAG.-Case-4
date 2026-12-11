@@ -1,4 +1,3 @@
-# tests/test_normalize.py
 """Чистка текста и структурные эвристики."""
 
 from __future__ import annotations

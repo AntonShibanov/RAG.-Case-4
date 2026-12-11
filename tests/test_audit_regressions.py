@@ -1,4 +1,3 @@
-# tests/test_audit_regressions.py
 """Регрессии по аудиту: каждый тест падает на коде до правки и закрепляет контракт."""
 
 from __future__ import annotations
@@ -20,14 +19,14 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from ragkb.chunking import _split_long_text  # noqa: E402
-from ragkb.config import (AppConfig, ChunkingConfig, DatasetConfig,  # noqa: E402
+from ragkb.chunking import _split_long_text
+from ragkb.config import (AppConfig, ChunkingConfig, DatasetConfig,
                           ExternalConfig, IngestConfig)
-from ragkb.external.query import entities  # noqa: E402
-from ragkb.external.wiki import WikiSource  # noqa: E402
-from ragkb.ingest.loaders import load_docx  # noqa: E402
-from ragkb.ingest.pipeline import ingest_dataset  # noqa: E402
-from ragkb.normalize import clean_text, find_boilerplate  # noqa: E402
+from ragkb.external.query import entities
+from ragkb.external.wiki import WikiSource
+from ragkb.ingest.loaders import load_docx
+from ragkb.ingest.pipeline import ingest_dataset
+from ragkb.normalize import clean_text, find_boilerplate
 
 LOCAL_API = "http://localhost/w/api.php"
 HOSTILE_LEN = 20_000
@@ -72,7 +71,7 @@ class _OkSession:
             "title": "OpenVPN", "extract": "OpenVPN — свободная реализация VPN."}}}})
 
 
-# ---------------------------------------------------------------- манифест
+# манифест
 
 
 def test_manifest_with_utf8_bom_is_read(tmp_path: Path) -> None:
@@ -113,7 +112,7 @@ def test_configured_format_without_loader_is_unsupported(tmp_path: Path) -> None
     assert report["load_errors"] == []
 
 
-# ---------------------------------------------------------------- загрузчик
+# загрузчик
 
 
 def test_merged_table_cell_is_not_repeated(tmp_path: Path) -> None:
@@ -145,7 +144,7 @@ def test_paragraph_inside_content_control_is_loaded(tmp_path: Path) -> None:
     assert any("Срок действия" in block.text for block in load_docx(path)[1])
 
 
-# ---------------------------------------------------------------- нормализация
+# нормализация
 
 
 def test_clean_text_composes_letters_even_when_numero_present() -> None:
@@ -167,7 +166,7 @@ def test_boilerplate_uses_ceil_and_needs_enough_documents() -> None:
     assert find_boilerplate(texts[:2], doc_ratio=0.8) == set()
 
 
-# ---------------------------------------------------------------- чанкинг и размеры
+# чанкинг и размеры
 
 
 def test_overlap_close_to_max_chars_is_rejected_or_bounded() -> None:
@@ -187,7 +186,7 @@ def test_invalid_chunking_sizes_are_rejected() -> None:
             ChunkingConfig(**kwargs)  # type: ignore[arg-type]
 
 
-# ---------------------------------------------------------------- внешний источник
+# внешний источник
 
 
 def test_cache_max_entries_zero_does_not_turn_success_into_unavailable() -> None:
@@ -235,7 +234,7 @@ def test_entities_is_linear_on_long_input() -> None:
     assert time.perf_counter() - started < LINEAR_BUDGET_S
 
 
-# ---------------------------------------------------------------- скрипты
+# скрипты
 
 
 def test_demo_runs_without_pythonpath() -> None:

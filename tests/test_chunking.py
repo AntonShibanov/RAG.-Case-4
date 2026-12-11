@@ -1,4 +1,3 @@
-# tests/test_chunking.py
 """Инварианты чанкинга."""
 
 from __future__ import annotations

@@ -1,4 +1,3 @@
-# src/ragkb/contracts.py
 """Структуры данных и контракт файла фрагментов, по которому строится поиск."""
 
 from __future__ import annotations

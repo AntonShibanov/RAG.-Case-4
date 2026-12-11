@@ -1,4 +1,3 @@
-# tests/test_external.py
 """Внешний адаптер: формулировки вопроса, отсев шума, нехватка факта, повторы."""
 
 from __future__ import annotations

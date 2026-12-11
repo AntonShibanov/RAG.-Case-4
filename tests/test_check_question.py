@@ -1,4 +1,3 @@
-# tests/test_check_question.py
 """Ручной инструмент check_question: вердикт «есть в базе» и переход в РуВики."""
 
 from __future__ import annotations

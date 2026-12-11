@@ -1,4 +1,3 @@
-# tests/test_config.py
 """Конфиг: типы полей, опечатки и formats строкой — самые тихие источники ошибок."""
 
 from __future__ import annotations

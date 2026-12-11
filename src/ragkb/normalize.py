@@ -1,4 +1,3 @@
-# src/ragkb/normalize.py
 """Чистка текста и простые структурные эвристики, общие для всех загрузчиков."""
 
 from __future__ import annotations
@@ -95,13 +94,12 @@ def normalize_key(text: str) -> str:
 def find_boilerplate(texts: list[str], doc_ratio: float = 0.8, min_chars: int = 12,
                      min_documents: int = 3) -> set[str]:
     """Предложения, повторяющиеся почти в каждом документе (шаблонный колонтитул)."""
-    # На двух-трёх документах «повторяется почти везде» и «содержательное» неразличимы.
     if len(texts) < max(2, min_documents):
         return set()
     doc_counts: Counter[str] = Counter()
     for text in texts:
         unique = {normalize_key(sent) for sent in split_sentences(text) if len(sent) >= min_chars}
         doc_counts.update(unique)
-    # ceil, а не int: 2 из 3 документов при doc_ratio=0.8 — это ещё не шаблон.
+    # ceil, а не int: 2 из 3 документов при doc_ratio=0.8 - это ещё не шаблон.
     threshold = max(2, math.ceil(len(texts) * doc_ratio))
     return {sent for sent, count in doc_counts.items() if count >= threshold}
