@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -17,10 +16,9 @@ LOADER_SUFFIXES = (".docx", ".txt", ".md", ".markdown")
 
 
 def default_corpus() -> Path:
-    """Корпус по умолчанию: переменная окружения или папка Dataset_A рядом с проектом."""
-    for variable in ("RAG_DOCUMENTS_PATH", "DATA_DIR"):
-        if os.environ.get(variable):
-            return Path(os.environ[variable])
+    """Корпус по умолчанию: DATA_DIR из контракта или папка Dataset_A рядом с проектом."""
+    if os.environ.get("DATA_DIR"):
+        return Path(os.environ["DATA_DIR"])
     for relative in ("Dataset_A/documents", "../Dataset_A/documents",
                      "../rag_system/Dataset_A/documents"):
         if (REPO_ROOT / relative).is_dir():
@@ -43,7 +41,7 @@ def build_config(data_dir: Path, manifest: Path | None, chunk_chars: tuple[int, 
     from ragkb.config import AppConfig, ChunkingConfig, DatasetConfig, IngestConfig
 
     if not data_dir.is_dir():
-        raise SystemExit(f"папка с документами не найдена: {data_dir.resolve()}")
+        raise FileNotFoundError(f"папка с документами не найдена: {data_dir.resolve()}")
     target, minimum, maximum = chunk_chars
     return AppConfig(
         dataset=DatasetConfig(

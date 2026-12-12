@@ -9,7 +9,6 @@ import os
 import subprocess
 import sys
 import time
-from collections import Counter
 from pathlib import Path
 
 import docx
@@ -95,12 +94,12 @@ def test_manifest_invalid_json_line_goes_to_report(tmp_path: Path) -> None:
 
 def test_manifest_error_does_not_break_file_accounting(tmp_path: Path) -> None:
     """Строка манифеста — не файл: баланс файлов не уходит в минус."""
-    from ingest_cli import _accounting
+    from ragkb.reporting import accounting
 
     _write_docx(tmp_path / "c" / "doc.docx", ["Документ с длинным текстом " * 10])
     manifest = tmp_path / "m.jsonl"
     manifest.write_text('[1, 2]\n{"id": "doc"}\n', encoding="utf-8")
-    assert _accounting(_ingest(tmp_path / "c", manifest))["lost"] == 0
+    assert accounting(_ingest(tmp_path / "c", manifest))["lost"] == 0
 
 
 def test_configured_format_without_loader_is_unsupported(tmp_path: Path) -> None:

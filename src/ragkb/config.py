@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import typing
@@ -12,8 +13,12 @@ from typing import Any
 import yaml
 
 _ENV_PATTERN = re.compile(r"\$\{(?P<name>[A-Za-z_][A-Za-z0-9_]*)(?::-?(?P<default>[^}]*))?\}")
+logger = logging.getLogger(__name__)
+
 # Только docx: по условию Dataset B приходит в том же формате, что и Dataset A.
 DEFAULT_FORMATS = ("docx",)
+# Контракт, раздел 6: обращение к внешнему источнику - не более 5 секунд.
+MAX_EXTERNAL_TIMEOUT_S = 5.0
 
 
 def _expand_env(value: Any) -> Any:
@@ -106,8 +111,13 @@ class ExternalConfig:
 
     def __post_init__(self) -> None:
         """Отсекает политику, при которой источник заведомо не работает."""
-        if not 0 < self.timeout_s <= 60:
-            raise ValueError(f"external: timeout_s должен быть в (0, 60], получено {self.timeout_s}")
+        if not 0 < self.timeout_s:
+            raise ValueError(f"external: timeout_s должен быть > 0, получено {self.timeout_s}")
+        # Больше 5 с контракт не разрешает: урезаем с предупреждением, а не роняем стенд.
+        if self.timeout_s > MAX_EXTERNAL_TIMEOUT_S:
+            logger.warning("external: timeout_s=%s урезан до %s с по контракту",
+                           self.timeout_s, MAX_EXTERNAL_TIMEOUT_S)
+            self.timeout_s = MAX_EXTERNAL_TIMEOUT_S
         if self.retries < 0:
             raise ValueError(f"external: retries не может быть отрицательным, получено {self.retries}")
         if self.breaker_failures < 1:
@@ -184,6 +194,28 @@ def _build(cls: type, payload: dict[str, Any] | None, section: str) -> Any:
         inner = [arg for arg in getattr(hint, "__args__", ()) if arg is not type(None)]
         kwargs[key] = _coerce(value, inner[0] if inner else hint, key)
     return cls(**kwargs)
+
+
+def load_env_file(path: str | Path) -> dict[str, str]:
+    """Читает KEY=VALUE из .env; уже заданные переменные окружения не перекрывает."""
+    env_path = Path(path)
+    applied: dict[str, str] = {}
+    if not env_path.is_file():
+        return applied
+    for line in env_path.read_text(encoding="utf-8-sig").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        name, _, value = line.partition("=")
+        name = name.strip()
+        value = value.strip()
+        # Кавычки вокруг значения снимаем только парные: 'a' и "a".
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        if name and name not in os.environ:
+            os.environ[name] = value
+            applied[name] = value
+    return applied
 
 
 def load_config(path: str | Path) -> AppConfig:

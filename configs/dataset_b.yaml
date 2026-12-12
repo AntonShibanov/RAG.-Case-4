@@ -3,7 +3,7 @@
 # потому что настраивать их по слепому набору нельзя.
 dataset:
   name: dataset_b
-  documents_path: ${RAG_DOCUMENTS_PATH:-../../Dataset_B/documents}
+  documents_path: ${DATA_DIR:-../../Dataset_B/documents}
   manifest_path: ${RAG_MANIFEST_PATH:-}
   glob: "**/*"
   formats: [docx]

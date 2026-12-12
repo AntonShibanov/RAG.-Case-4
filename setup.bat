@@ -8,7 +8,8 @@ if not exist ".venv\Scripts\python.exe" (
 )
 
 echo [2/2] устанавливаем библиотеки ...
-".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -r requirements.txt || goto :error
+REM pytest нужен demo.bat: первым шагом он прогоняет тесты.
+".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -r requirements.txt pytest==9.2.0 || goto :error
 
 echo.
 echo готово. дальше: demo.bat

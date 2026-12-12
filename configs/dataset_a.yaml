@@ -1,7 +1,7 @@
 # Dataset A (корпус для разработки)
 dataset:
   name: dataset_a
-  documents_path: ${RAG_DOCUMENTS_PATH:-../Dataset_A/documents}
+  documents_path: ${DATA_DIR:-../Dataset_A/documents}
   manifest_path: ${RAG_MANIFEST_PATH:-../Dataset_A/manifest.jsonl}
   glob: "**/*"
   formats: [docx]

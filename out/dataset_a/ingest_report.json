@@ -9,7 +9,7 @@
   "n_chunks": 1809,
   "n_chars_total": 1585326,
   "chunk_chars": {
-    "mean": 853.0,
+    "mean": 853.1,
     "min": 166,
     "max": 1394
   },
@@ -17,6 +17,7 @@
   "short_documents": [],
   "load_errors": [],
   "duplicates": [],
+  "identical_copies": [],
   "near_duplicates": [
     {
       "doc_a": "A-REG-005",
@@ -41,5 +42,5 @@
     "Инфобезопасность": 6,
     "Техподдержка": 32
   },
-  "elapsed_s": 24.49
+  "elapsed_s": 19.82
 }

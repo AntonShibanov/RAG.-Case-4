@@ -172,7 +172,10 @@ class WikiSource:
             if isinstance(payload, dict) and payload.get("error"):
                 raise _ClientError(f"MediaWiki error: {payload['error']}"[:300])
             return payload
-        raise requests.RequestException(str(last_error) if last_error else "deadline exceeded")
+        # Таймаут и исчерпанный бюджет - отдельный статус контракта, а не «недоступен».
+        if last_error is None or isinstance(last_error, requests.Timeout):
+            raise requests.Timeout(str(last_error) if last_error else "deadline exceeded")
+        raise requests.RequestException(str(last_error))
 
     def search(self, query: str, k: int = 2) -> ExternalStatus:
         """Ищет статью по предмету вопроса и возвращает статус вместо исключения."""
@@ -213,9 +216,10 @@ class WikiSource:
             # Ошибка самого запроса не говорит о том, что источник лежит.
             if not isinstance(exc, _ClientError):
                 self.breaker.record_failure(self.cfg.breaker_failures)
-            logger.warning("external source unavailable after %d attempts: %s",
-                           max(1, self.attempts), str(exc).split(":")[0])
-            return ExternalStatus(status="unavailable", provider=self.name,
+            status_name = "timeout" if isinstance(exc, requests.Timeout) else "unavailable"
+            logger.warning("external source %s after %d attempts: %s",
+                           status_name, max(1, self.attempts), str(exc).split(":")[0])
+            return ExternalStatus(status=status_name, provider=self.name,
                                   detail=f"{type(exc).__name__}: {exc}"[:300],
                                   latency_ms=int((time.perf_counter() - started) * 1000),
                                   attempts=max(1, self.attempts), query_used=query_used,

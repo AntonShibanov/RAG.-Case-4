@@ -15,18 +15,16 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-# Общие с демонстрацией помощники живут в пакете: скрипт остаётся только CLI.
-from ragkb.reporting import (accounting as _accounting,
-                             build_config as _config,
+from ragkb.reporting import (build_config as _config,
                              checks as _checks,
                              default_corpus as _default_corpus,
                              report_markdown as _report_markdown,
@@ -52,9 +50,18 @@ def cmd_build(args: argparse.Namespace) -> int:
         # Неверный ввод — код 2 из докстринга, без трейсбека.
         print(f"неверный конфиг: {exc}", file=sys.stderr)
         return 2
+    if not cfg.dataset.documents_path.is_dir():
+        print(f"папка с документами не найдена: {cfg.dataset.documents_path}", file=sys.stderr)
+        return 2
     started = time.perf_counter()
-    result = ingest_dataset(cfg, verbose=not args.quiet)
-    out_dir = Path(args.out) if args.out else Path("out") / cfg.dataset.name
+    try:
+        result = ingest_dataset(cfg, verbose=not args.quiet)
+    except RuntimeError as exc:
+        # Папка есть, но читаемых документов в ней нет, или doc_id совпали.
+        print(f"сборка не удалась: {exc}", file=sys.stderr)
+        return 2
+    # Контракт: индекс сохраняется в INDEX_DIR, если --out не задан явно.
+    out_dir = Path(args.out or os.environ.get("INDEX_DIR") or Path("out") / cfg.dataset.name)
     out_dir = out_dir if out_dir.is_absolute() else REPO_ROOT / out_dir
     paths = save_artifacts(result, out_dir)
 
@@ -175,7 +182,7 @@ def build_parser() -> argparse.ArgumentParser:
     build.add_argument("--data-dir", default=None, help="папка с .docx (по умолчанию Dataset_A рядом)")
     build.add_argument("--config", default=None, help="YAML-конфиг датасета (Dataset B без правок кода)")
     build.add_argument("--manifest", default=None, help="необязательный manifest.jsonl")
-    build.add_argument("--out", default=None, help="куда писать (по умолчанию out/<датасет>)")
+    build.add_argument("--out", default=None, help="куда писать (по умолчанию INDEX_DIR или out/<датасет>)")
     build.add_argument("--target-chars", type=int, default=900)
     build.add_argument("--min-chars", type=int, default=250)
     build.add_argument("--max-chars", type=int, default=1400)
@@ -212,6 +219,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     """Точка входа CLI."""
+    from ragkb.config import load_env_file
+
+    # .env из корня проекта: уже заданные переменные окружения главнее файла.
+    load_env_file(REPO_ROOT / ".env")
     args = build_parser().parse_args(argv)
     logging.basicConfig(level=getattr(logging, args.log_level.upper(), logging.WARNING),
                         format="%(levelname)s %(name)s: %(message)s", stream=sys.stderr)

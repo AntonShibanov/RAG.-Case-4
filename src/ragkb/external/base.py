@@ -6,8 +6,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Literal
 
-# not_needed: локальный ответ найден, наружу не ходили вообще.
-SourceStatus = Literal["ok", "unavailable", "disabled", "not_needed", "empty"]
+# ok, disabled, unavailable, timeout совпадают со статусами контракта /ask.
+# empty (статей нет) и not_needed (наружу не ходили) - внутренние: слой ответа сам
+# решает, как их показать в external_source.status.
+SourceStatus = Literal["ok", "unavailable", "timeout", "disabled", "not_needed", "empty"]
 
 
 @dataclass(slots=True)

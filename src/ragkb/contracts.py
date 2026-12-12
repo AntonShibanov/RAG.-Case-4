@@ -100,7 +100,9 @@ def check_chunks(rows: list[dict[str, Any]]) -> list[tuple[str, bool, str]]:
     ordered = True
     for doc_id in {row.get("doc_id") for row in rows}:
         orders = [row.get("order") for row in rows if row.get("doc_id") == doc_id]
-        if orders != sorted(orders) or len(set(orders)) != len(orders):
+        # Строка без order или с order не того типа - нарушение, а не TypeError в sorted.
+        if (any(type(order) is not int for order in orders)
+                or orders != sorted(orders) or len(set(orders)) != len(orders)):
             ordered = False
     return [
         ("chunks_present", bool(rows), f"{len(rows)} фрагментов"),

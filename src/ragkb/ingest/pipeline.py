@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import time
@@ -38,7 +39,15 @@ def save_artifacts(result: IngestResult, artifacts_dir: Path) -> dict[str, str]:
         "chunks": index_dir / "chunks.jsonl",
         "report": artifacts_dir / "ingest_report.json",
     }
-    write_jsonl(str(paths["documents"]), [document.to_dict() for document in result.documents])
+    root = Path(str(result.report.get("documents_path") or "."))
+    rows = []
+    for document in result.documents:
+        row = document.to_dict()
+        # Путь относительно корня корпуса: абсолютный путь машины разработчика в артефакте лишний.
+        with contextlib.suppress(ValueError):
+            row["path"] = Path(document.path).relative_to(root).as_posix()
+        rows.append(row)
+    write_jsonl(str(paths["documents"]), rows)
     write_jsonl(str(paths["chunks"]), [chunk.to_dict() for chunk in result.chunks])
     paths["report"].write_text(json.dumps(result.report, ensure_ascii=False, indent=2), encoding="utf-8")
     return {key: str(value) for key, value in paths.items()}
@@ -149,21 +158,30 @@ def discover_documents(cfg: AppConfig) -> tuple[list[Document], list[dict[str, A
     return documents, errors, counts
 
 
-def _dedup(documents: list[Document]) -> tuple[list[Document], list[dict[str, Any]]]:
-    """Выбрасывает байт-в-байт одинаковые файлы (один sha256), оставляя первый."""
+def _dedup(documents: list[Document]) -> tuple[list[Document], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Убирает только копию с тем же doc_id; копия под другим именем - отдельный документ.
+
+    Контракт ищет документ по имени файла: если выбросить копию с другим именем,
+    её doc_id никогда не попадёт в выдачу, а documents_indexed окажется меньше числа файлов.
+    """
     seen: dict[str, str] = {}
     unique: list[Document] = []
     duplicates: list[dict[str, Any]] = []
+    copies: list[dict[str, Any]] = []
     for document in documents:
         if not document.sha256:  # документ без хэша сравнивать не с чем
             unique.append(document)
             continue
-        if document.sha256 in seen:
-            duplicates.append({"doc_id": document.doc_id, "duplicate_of": seen[document.sha256]})
+        first = seen.get(document.sha256)
+        if first == document.doc_id:
+            duplicates.append({"doc_id": document.doc_id, "duplicate_of": first})
             continue
-        seen[document.sha256] = document.doc_id
+        if first is not None:
+            copies.append({"doc_id": document.doc_id, "copy_of": first})
+        else:
+            seen[document.sha256] = document.doc_id
         unique.append(document)
-    return unique, duplicates
+    return unique, duplicates, copies
 
 
 def _near_duplicate_pairs(chunks: list[Chunk], threshold: float = 0.8,
@@ -200,7 +218,7 @@ def ingest_dataset(cfg: AppConfig, verbose: bool = True) -> IngestResult:
         )
 
     # Дедупликация раньше проверки коллизий: две копии одного файла — не ошибка конфига.
-    documents, duplicates = _dedup(documents)
+    documents, duplicates, copies = _dedup(documents)
     collisions = _collisions(documents)
     if collisions:
         # Иначе два файла дают одинаковые chunk_id и один молча вытесняет другой.
@@ -257,6 +275,8 @@ def ingest_dataset(cfg: AppConfig, verbose: bool = True) -> IngestResult:
         # load_errors — только сбои чтения; неподдерживаемый формат лежит в unsupported_files.
         "load_errors": errors,
         "duplicates": duplicates,
+        # Побайтные копии под другим именем: проиндексированы, перечислены для проверки.
+        "identical_copies": copies,
         "near_duplicates": _near_duplicate_pairs(chunks),
         "boilerplate_sentences": len(boilerplate),
         "quality": {

@@ -10,8 +10,13 @@ from collections import Counter
 # Скобки обязательны: иначе обычная строка «страница 12» исчезает из текста.
 PAGE_STAMP_RE = re.compile(r"^\s*[\[\(]\s*(?:страница|стр\.|page)\s*(?P<num>\d{1,4})\s*[\]\)]\s*$",
                            re.IGNORECASE)
-DOT_LEADER_RE = re.compile(r"(?:\.{4,}|…{2,}|\s\.{2,}\s)[\.|…\s]*\d*\s*$")
-HYPHEN_BREAK_RE = re.compile(r"(\w)-\n(\w)", re.UNICODE)
+# Ядро заполнителя оглавления; хвост строки разбирается циклом, без возвратов regex.
+DOT_LEADER_RUN_RE = re.compile(r"\.{4}|…{2}|\s\.{2,}\s")
+LEADER_TAIL_CHARS = frozenset(".|…")
+# Перенос слога склеивается только у кириллического слова в нижнем регистре.
+HYPHEN_BREAK_RE = re.compile(r"(?<![\w-])([А-ЯЁа-яё][а-яё]*)-\n(?=[а-яё])")
+# Диапазон «5.2.1-5.2.4» и составное «Flash-накопители»: дефис остаётся, перевод строки уходит.
+HYPHEN_KEEP_RE = re.compile(r"(\w)-\n(?=\w)")
 INVISIBLE_RE = re.compile(r"[\u200b\u200c\u200d\u2060\ufeff\u00ad]")
 MULTISPACE_RE = re.compile(r"[ \t\u00a0]{2,}")
 EMPTY_LINES_RE = re.compile(r"\n{3,}")
@@ -19,7 +24,7 @@ EMPTY_LINES_RE = re.compile(r"\n{3,}")
 SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[А-ЯA-ZЁ\"«(])|\n+")
 WORD_RE = re.compile(r"[A-Za-zА-Яа-яЁё0-9][A-Za-zА-Яа-яЁё0-9_-]*")
 # NFKC раскладывает эти знаки в «No», «2», «+-»: в нормативных текстах их терять нельзя.
-KEEP_AS_IS = frozenset("№№°±′″‰")
+KEEP_AS_IS = frozenset("№°±′″‰")
 # Символы, которые не считаются мусором: пунктуация, разделители таблиц, кавычки.
 GOOD_CHARS = frozenset(" \n\t.,;:!?()-—–\"'«»/№%|")
 
@@ -40,7 +45,8 @@ def clean_text(text: str) -> str:
     text = _nfkc(text)
     text = INVISIBLE_RE.sub("", text)
     text = text.replace("\u00a0", " ")
-    text = HYPHEN_BREAK_RE.sub(r"\1\2", text)
+    text = HYPHEN_BREAK_RE.sub(r"\1", text)
+    text = HYPHEN_KEEP_RE.sub(r"\1-", text)
     text = MULTISPACE_RE.sub(" ", text)
     text = "\n".join(line.strip() for line in text.split("\n"))
     return EMPTY_LINES_RE.sub("\n\n", text).strip()
@@ -65,7 +71,16 @@ def page_of_stamp(line: str) -> int | None:
 def is_dot_leader(line: str) -> bool:
     """Похожа ли строка на оглавление ('Раздел 1. Общие положения........3')."""
     stripped = line.strip()
-    return len(stripped) >= 12 and bool(DOT_LEADER_RE.search(stripped))
+    if len(stripped) < 12:
+        return False
+    # Хвост строки: номер страницы, перед ним точки, многоточия, `|` и пробелы.
+    end = len(stripped)
+    while end and stripped[end - 1].isdecimal():
+        end -= 1
+    start = end
+    while start and (stripped[start - 1] in LEADER_TAIL_CHARS or stripped[start - 1].isspace()):
+        start -= 1
+    return bool(DOT_LEADER_RUN_RE.search(stripped, start, end))
 
 
 def junk_ratio(text: str) -> float:

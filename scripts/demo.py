@@ -6,6 +6,7 @@
     4. внешний источник   — одна тема в разных формулировках
     5. сбой источника     — артефакты корпуса не меняются, исключения наружу нет
     6. контракт передачи  — файл фрагментов соответствует объявленному формату
+    7. ранжирование       — BM25 против гибрида на одном наборе вопросов
 
     python scripts/demo.py             # переиспользовать прошлый отчёт
     python scripts/demo.py --rebuild   # пересобрать Dataset A
@@ -28,8 +29,9 @@ from typing import Any, Iterator
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
+from ragkb.config import load_env_file  # noqa: E402
 from ragkb.display import page_label, short_detail  # noqa: E402
-from ragkb.reporting import (build_config, checks, default_corpus,  # noqa: E402
+from ragkb.reporting import (build_config, default_corpus,  # noqa: E402
                              report_markdown, summary, synthetic_corpus)
 
 RAW = "https://ru.wikipedia.org/w/api.php"
@@ -234,7 +236,8 @@ def section_degraded(out_dir: Path) -> dict[str, Any]:
     after = _fingerprint(out_dir)
     print(f"\nотпечатки артефактов после сбоя: {after}")
     print("исключения нет: вызывающий код получает статус и продолжает работать с корпусом")
-    return {"degrades_cleanly": dead["status"] == "unavailable" and dead["elapsed_ms"] <= 5200,
+    # Контракт допускает и unavailable, и timeout: главное - не ok и без исключения.
+    return {"degrades_cleanly": dead["status"] in {"unavailable", "timeout"} and dead["elapsed_ms"] <= 5200,
             "corpus_artifacts_unaffected": bool(before) and before == after}
 
 
@@ -253,6 +256,56 @@ def section_contract(out_dir: Path) -> dict[str, Any]:
     return {"chunks_file_matches_contract": all(passed for _, passed, _ in results)}
 
 
+def section_search(out_dir: Path) -> dict[str, Any]:
+    """Секция 7: ранжирование BM25 против гибрида на двух наборах вопросов."""
+    from ragkb.search.engine import MODES, SearchEngine
+    from ragkb.search.metrics import METRICS, paired_ci, ranked_docs, scores
+
+    _rule("7. Ранжирование - BM25 как baseline против гибрида")
+    engine = SearchEngine.load(str(out_dir / "index" / "chunks.jsonl"))
+    print(f"фрагментов: {engine.size} · индекс собран за {engine.load_s:.1f} с")
+
+    sets = [("ручной набор", REPO_ROOT / "eval" / "questions_manual.json"),
+            ("слепой блок", REPO_ROOT / "eval" / "questions_blind.json")]
+    ok = True
+    for title, path in sets:
+        if not path.is_file():
+            print(f"\n{title}: файла нет ({path.name}) — пропущено")
+            continue
+        questions = [item for item in json.loads(path.read_text(encoding="utf-8"))
+                     if item.get("gold_doc_ids")]
+        rows: dict[str, list[dict[str, float]]] = {}
+        for mode in ("bm25", "hybrid"):
+            mode_rows: list[dict[str, float]] = []
+            for item in questions:
+                ranking = engine.rank(item["question"], mode, pool=80)
+                mode_rows.append(scores(ranked_docs(ranking.positions, engine.chunks, 10),
+                                        item["gold_doc_ids"]))
+            rows[mode] = mode_rows
+        if not rows["bm25"]:
+            ok = False
+            continue
+        print(f"\n{title}: {len(questions)} вопросов с эталоном")
+        for mode in ("bm25", "hybrid"):
+            means = {name: sum(row[name] for row in rows[mode]) / len(rows[mode]) for name in METRICS}
+            print(f"  [{mode:6s}] " + "  ".join(f"{name} {means[name]:.3f}" for name in METRICS))
+        for name in ("recall@1", "mrr"):
+            left = [row[name] for row in rows["bm25"]]
+            right = [row[name] for row in rows["hybrid"]]
+            diff = paired_ci(left, right)
+            mark = "значимо" if diff["ci_low"] > 0 else "в пределах шума"
+            print(f"  {name:9s} {sum(left) / len(left):.3f} -> {sum(right) / len(right):.3f} "
+                  f"({diff['delta']:+.3f}, CI [{diff['ci_low']:+.3f}; {diff['ci_high']:+.3f}]) {mark}")
+
+    sample = "Какая минимальная длина пароля установлена в Политике парольной защиты?"
+    print(f"\nпример — {sample!r}")
+    for mode in MODES:
+        _query, hits, _positions = engine.search(sample, mode, k=2)
+        top = ", ".join(hit.chunk["doc_id"] for hit in hits) or "ничего"
+        print(f"  {mode:6s} -> {top}")
+    return {"search_compares_to_baseline": ok}
+
+
 def main(argv: list[str] | None = None) -> int:
     """Прогоняет все секции; код 0 только если каждая дала доказательство."""
     parser = argparse.ArgumentParser(description=__doc__,
@@ -263,6 +316,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--skip-external", action="store_true", help="офлайн: только без сети")
     parser.add_argument("--nopause", action="store_true", help="не ждать Enter в конце")
     args = parser.parse_args(argv)
+    load_env_file(REPO_ROOT / ".env")
 
     data_dir = Path(args.data_dir) if args.data_dir else default_corpus()
     out_dir = Path(args.out) if Path(args.out).is_absolute() else REPO_ROOT / args.out
@@ -278,6 +332,7 @@ def main(argv: list[str] | None = None) -> int:
         results |= section_external()
         results |= section_degraded(out_dir)
     results |= section_contract(out_dir)
+    results |= section_search(out_dir)
 
     _rule("ИТОГ")
     for name, ok in results.items():
